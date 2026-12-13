@@ -1,0 +1,8 @@
+0.4.0 beta validation
+PASS: 14 backend regression checks (synthetic PCM, simulated monitor and MPRIS, HTTP, switch/recovery/lease/shutdown)
+PASS: 21 stateless interaction policy checks using Node.js (hover, delay eligibility, pin, reentry, manual dismissal, fallback)
+PASS: unchanged audio bridge, MediaBackend, Spectrum and NotchShape from v0.3
+PASS: Python compilation and Bash syntax
+PASS: basic QML delimiter balance (not a QML parser)
+PASS: plasmoid and distribution archive integrity
+NOT RUN: Qt QML compilation or execution, KDE hover routing, timer transitions, compositor placement/focus, animation appearance, installation/rollback on Kali.
