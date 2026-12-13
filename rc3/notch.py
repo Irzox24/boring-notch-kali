@@ -270,7 +270,7 @@ class Notch:
     def needs_frame(self):
         pending_hover=(not self.args.no_hover and self.settings['hover'] and self.inside and not self.expanded and not self.suppress)
         pending_close=(not self.args.no_hover and not self.inside and self.expanded and not self.pinned and not (self.dnd.hover or self.dnd.pending or self.dnd.dragging))
-        return bool(self.tab_in.duration or any(t.duration for t in self.switches.values()) or pending_hover or pending_close or self.transition.open.duration or self.transition.banner.duration or
+        return bool(self.tab_in.duration or any(t.duration for t in self.switches.values()) or pending_hover or pending_close or self.transition.moving or self.transition.banner.duration or
                     (self.spectrum_visible() and (max(self.motion.values,default=0)>.002 or
                     (self.audio=='live' and self.track.get('status')=='Playing' and max(self.bands,default=0)>.002))))
     def frame_tick(self,*args):
@@ -465,7 +465,7 @@ class Notch:
             self.transition.observe(self.track,now)
             self.geometry=self.transition.frame(now)
             self.update_input_region()
-            if self.last_transition and not self.transition.open.duration:
+            if self.last_transition and not self.transition.moving and self.transition.fold_at is None:
                 self.last_transition=False
                 if not self.expanded: self.tab='home'
                 trace('MORPH_END',self.expanded)
@@ -475,7 +475,9 @@ class Notch:
                 # During steady playback only the bars need fresh pixels.
                 p,_,width,_ = self.geometry
                 left = int((gtk.gtk_widget_get_allocated_width(self.w)-width)/2)
-                if p == 0:
+                if p == 0 and self.transition.strip.value:
+                    gtk.gtk_widget_queue_draw_area(self.w,left+int(width)-140,8,125,36)
+                elif p == 0:
                     gtk.gtk_widget_queue_draw_area(self.w,left+int(width)-50,7,28,16)
                 elif p == 1:
                     gtk.gtk_widget_queue_draw_area(self.w,left+dash.MEDIA_X-2,92,dash.MEDIA_W+4,19)
@@ -527,6 +529,7 @@ class Notch:
         title=self.track.get('title'); artist=self.track.get('artist');status=self.track.get('status')
         if mode=='compact':
             return (self.compact_label(),self.focus.badge)
+        if mode=='strip': return (title,artist)
         if mode=='banner': return (self.notice,title,artist)
         header=(self.tab,self.battery,self.pinned,bool(self.history.entries),self.audio,status)
         header+=(self.focus.badge,self.accent)
@@ -538,7 +541,8 @@ class Notch:
                        self.system,self.today,self.selected_day)
     def paint_state(self):
         p,b,*_=self.geometry
-        return (self.layer_state('compact') if p<.5 and b<1 else None,
+        return (self.layer_state('strip') if self.transition.strip.value else None,
+                self.layer_state('compact') if p<.5 and b<1 else None,
                 self.layer_state('banner') if p<.5 and b>0 else None,
                 self.layer_state('expanded') if p>.3 else None,
                 self.tab_in.value,self.art_key,self.accent,self.audio,self.track.get('status'),
@@ -550,6 +554,9 @@ class Notch:
         if mode=='compact':
             badge=self.settings['compact_timer'] and self.focus.badge
             text(cr,51,7,self.compact_label(),12,w-103,self.accent if badge else (1,1,1),True,1 if badge or self.settings['compact_clock'] else 0)
+        elif mode=='strip':
+            text(cr,76,8,title,14,364,bold=True)
+            text(cr,76,28,artist,12,364,(.69,.70,.75))
         elif mode=='banner':
             if self.notice:
                 text(cr,51,4,self.notice.title,11,245,bold=True)
@@ -749,7 +756,18 @@ class Notch:
             ca.cairo_set_operator(cr,0); ca.cairo_paint(cr); ca.cairo_set_operator(cr,2)
             ca.cairo_translate(cr,x,0)
             shape(cr,bw,bh); ca.cairo_clip(cr); color(cr,.008,.008,.010); ca.cairo_paint(cr)
-            compact_alpha=1-smooth(.08,.50,p); expanded_alpha=smooth(.30,.94,p)
+            strip=self.transition.strip.value
+            panel=1-smooth(.08,.55,p)
+            compact_alpha=panel*(1-smooth(.20,.69,strip))
+            expanded_alpha=smooth(.32,.90,p)
+            strip_alpha=panel*smooth(.58,.96,strip)
+            if strip_alpha>.005:
+                # Clip long names before the moving spectrum reaches the text.
+                ca.cairo_save(cr)
+                ca.cairo_rectangle(cr,0,0,bw-150,54)
+                ca.cairo_clip(cr)
+                self.paint_layer(cr,'strip',600,54,scale,self.layer_state('strip'),0,6*p,strip_alpha)
+                ca.cairo_restore(cr)
             self.paint_layer(cr,'compact',260,30,scale,self.layer_state('compact'),0,0,compact_alpha*(1-b))
             self.paint_layer(cr,'banner',352,30,scale,self.layer_state('banner'),0,0,compact_alpha*b)
             # Reveal the new panel without moving its click targets or redrawing the cached layer.
@@ -761,18 +779,22 @@ class Notch:
             if expanded_alpha>.005 and self.tab in ('home','audio'):
                 gx,gy,gw,gh=dash.PROGRESS; frac=self.progress()
                 if frac>0: fill_round(cr,gx,gy-7*(1-p),gw*frac,gh,2,(*self.accent,expanded_alpha))
-            # One continuous artwork transform, rather than two images crossfading.
-            if self.tab in ('shelf','notices','settings','focus'):
-                if compact_alpha>.005:
-                    ca.cairo_push_group(cr);self.cover(cr,22,5,20);self.spectrum(cr,bw-48,9,24,12,8)
-                    ca.cairo_pop_group_to_source(cr);ca.cairo_paint_with_alpha(cr,compact_alpha)
-            else:
-                self.cover(cr,mix(22,dash.ART[0],p),mix(5,dash.ART[1],p),mix(20,dash.ART[2],p))
-                # Blend measured spectrum positions and style continuously through the morph.
-                sx=mix(bw-48,dash.MEDIA_X,p); sy=mix(9,94,p); sw=mix(24,dash.MEDIA_W,p); sh=mix(12,15,p)
-                blend=smooth(.35,.75,p)
+            # Artwork and measured spectrum travel with the surface through both phases.
+            music_tab=self.tab in ('home','audio')
+            if music_tab or panel>.005:
+                if not music_tab:ca.cairo_push_group(cr)
+                u=p if music_tab else 0.
+                self.cover(cr,mix(22+5*strip,dash.ART[0],u),mix(5+3*strip,dash.ART[1],u),mix(20+18*strip,dash.ART[2],u))
+                sw=mix(24+80*strip,dash.MEDIA_W,u)
+                sx=mix(bw-48-84*strip,dash.MEDIA_X,u)
+                sy=mix(9+7*strip,94,u)
+                sh=mix(12+10*strip,15,u)
+                blend=smooth(.30,.77,max(strip,u))
                 if blend<1: self.spectrum(cr,sx,sy,sw,sh,8,1-blend)
                 if blend>0: self.spectrum(cr,sx,sy,sw,sh,16,blend)
+                if not music_tab:
+                    ca.cairo_pop_group_to_source(cr)
+                    ca.cairo_paint_with_alpha(cr,panel)
             if self.tab_in.value<1:
                 ca.cairo_pop_group_to_source(cr)
                 ca.cairo_paint_with_alpha(cr,.55+.45*self.tab_in.value)
