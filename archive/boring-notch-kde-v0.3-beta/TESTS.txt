@@ -1,0 +1,11 @@
+0.3.0 beta validation
+PASS: silent PCM, FFT localization at 140/460/1000/4000/10000 Hz
+PASS: busctl variant parsing
+PASS: simulated Bluetooth monitor, real local HTTP, FFT, MPRIS artwork/position
+PASS: header rejection, sink switching, no microphone fallback, monitor recovery
+PASS: capture lease expiry and graceful worker shutdown
+PASS: Python compilation, installer and rollback Bash syntax
+PASS: unchanged backend and MPRIS source compared with 0.2
+PASS: basic QML delimiter balance (NOT a QML parser)
+PASS: plasmoid ZIP integrity and expected entries
+NOT RUN: Qt QML compilation or execution, KDE popup/focus/placement/animation, actual device tests, installation/rollback on Kali

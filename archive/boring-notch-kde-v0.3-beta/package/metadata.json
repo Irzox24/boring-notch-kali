@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "io.boringnotch.kde",
+    "Name": "Boring Notch KDE",
+    "Description": "Native Plasma 6 media notch with experimental frameless popup and playback FFT",
+    "Icon": "multimedia-player",
+    "Category": "Multimedia",
+    "Version": "0.3.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
