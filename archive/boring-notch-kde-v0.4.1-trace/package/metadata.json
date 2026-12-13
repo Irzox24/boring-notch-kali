@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "io.boringnotch.kde.trace",
+    "Name": "Boring Notch KDE TRACE (test only)",
+    "Description": "Isolated popup lifecycle diagnostic; not a production widget",
+    "Icon": "multimedia-player",
+    "Category": "Multimedia",
+    "Version": "0.4.1"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
