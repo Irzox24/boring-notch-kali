@@ -1,0 +1,10 @@
+{
+  "name": "Boring Notch Linux",
+  "version": "1.0.0-rc3",
+  "display_version": "v1.0.0 RC3",
+  "channel": "release-candidate",
+  "based_on": "1.0.0-rc2a",
+  "release_date": "2026-12-14",
+  "desktop": "KDE Plasma / Wayland",
+  "architecture": "x86_64"
+}
