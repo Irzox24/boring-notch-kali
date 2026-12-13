@@ -1,0 +1,9 @@
+# Boring Notch v0.7.1 Media Sync hotfix
+
+For the exact v0.7 System Integration standalone source. Close all standalone notch windows. Run `bash update.sh` from this directory, then relaunch from `~/Projects/boring-notch-linux-v0.5-alpha` using the existing `run.sh --edge` and autostart. No system packages, Plasma configuration, Spotify settings, or audio bridge changes. To revert, stop the notch and run `bash rollback.sh`. Update and rollback verify hashes and preserve backups.
+
+Changes: separate MPRIS flag worker from audio, calendar and power; request immediate readback after successful Shuffle/Repeat command; poll again every second plus query time, including when Spotify is not foreground; guard against stale results from a previous track; log flag changes (`[BN-MEDIA] FLAGS`). Indicator colors still reflect actual returned properties. This is polling, not a PropertiesChanged subscription. If Spotify itself returns stale flags until foreground, this patch cannot guarantee immediate accurate colors. No focus/raise call is used.
+
+Test while Spotify is minimized: toggle shuffle or repeat in notch and check `tail -n 40 ~/boring-notch.log`. A CONTROL OK means the D-Bus command returned successfully, while FLAGS shows confirmed property values when they change. If the color still depends on opening Spotify, run `bash diagnose.sh` in a second terminal with Spotify minimized; change shuffle/repeat from the notch, wait, then open Spotify. Compare the timestamps and stop with Ctrl+C. The script only reads MPRIS properties. It defaults to the known Spotify service name; supply another service name as first argument if needed.
+
+Validation: 55 unit tests (including 5 new sync tests) and one GTK/Xvfb click-dispatch regression test. The sync tests use mocked player data. Real Spotify and native KWin/Wayland behavior are not tested here.
