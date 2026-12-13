@@ -1,0 +1,16 @@
+PASS: silent PCM gives zero spectrum
+PASS: FFT frequency localization 140 Hz
+PASS: FFT frequency localization 460 Hz
+PASS: FFT frequency localization 1000 Hz
+PASS: FFT frequency localization 4000 Hz
+PASS: FFT frequency localization 10000 Hz
+PASS: busctl a{sv} variant parsing
+PASS: simulated Bluetooth monitor, real HTTP response, live FFT and MPRIS artwork/position
+PASS: rejects requests without application header
+PASS: automatic default-sink switch
+PASS: no microphone fallback
+PASS: recovery after output monitor returns
+PASS: capture stops after playback requests expire
+PASS: graceful worker shutdown
+PASS: Python compile and Bash syntax checks
+NOT TESTED: live KDE/Wayland QML, actual audio hardware, real Spotify network artwork
