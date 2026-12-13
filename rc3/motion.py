@@ -60,7 +60,6 @@ def smooth(a, b, v):
 class NotchMotion:
     COMPACT_W, COMPACT_H = 260, 30
     ANNOUNCE_W = 352
-    STRIP_H = 54
     STRIP_HOLD = 1.2
     EXPANDED_W, EXPANDED_H = 600, 190
     def __init__(self):
@@ -116,7 +115,7 @@ class NotchMotion:
         span = p + .52*p*(1-p)
         small = mix(self.COMPACT_W, self.ANNOUNCE_W, b)
         width = mix(mix(small, self.EXPANDED_W, strip), self.EXPANDED_W, span)
-        height = mix(mix(self.COMPACT_H, self.STRIP_H, strip), self.EXPANDED_H, p)
+        height = mix(self.COMPACT_H, self.EXPANDED_H, p)
         return p, b, width, height
 
 

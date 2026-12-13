@@ -72,6 +72,7 @@ def load(windowed):
     (px,'gdk_pixbuf_get_width',I,P),(px,'gdk_pixbuf_get_height',I,P),(px,'gdk_pixbuf_scale_simple',P,P,I,I,I),
     (px,'gdk_pixbuf_get_pixels',P,P),(px,'gdk_pixbuf_get_rowstride',I,P),(px,'gdk_pixbuf_get_n_channels',I,P),
     (pc,'pango_cairo_create_layout',P,P),(pc,'pango_cairo_show_layout',None,P,P),
+    (pa,'pango_layout_get_pixel_size',None,P,C.POINTER(I),C.POINTER(I)),
     (pa,'pango_layout_set_alignment',None,P,I),(pa,'pango_layout_set_text',None,P,S,I),(pa,'pango_layout_set_width',None,P,I),
     (pa,'pango_layout_set_single_paragraph_mode',None,P,I),(pa,'pango_layout_set_ellipsize',None,P,I),
     (pa,'pango_layout_set_font_description',None,P,P),(pa,'pango_font_description_from_string',P,S),
@@ -111,7 +112,7 @@ def shape(cr,w,h):
     ca.cairo_line_to(cr,w-wing,h-r); ca.cairo_curve_to(cr,w-wing,h-2,w-wing-r*.45,h,w-wing-r,h)
     ca.cairo_line_to(cr,wing+r,h); ca.cairo_curve_to(cr,wing+r*.45,h,wing,h-2,wing,h-r)
     ca.cairo_line_to(cr,wing,12); ca.cairo_curve_to(cr,wing,4,wing*.7,0,0,0); ca.cairo_close_path(cr)
-def text(cr,x,y,value,size,width,c=(1,1,1),bold=False,align=0):
+def text(cr,x,y,value,size,width,c=(1,1,1),bold=False,align=0,measure=False):
     if width<=0: return
     layout=pc.pango_cairo_create_layout(cr)
     font=pa.pango_font_description_from_string(b'Sans Bold' if bold else b'Sans')
@@ -119,7 +120,11 @@ def text(cr,x,y,value,size,width,c=(1,1,1),bold=False,align=0):
     pa.pango_layout_set_font_description(layout,font); pa.pango_font_description_free(font)
     pa.pango_layout_set_alignment(layout,align); pa.pango_layout_set_single_paragraph_mode(layout,1); pa.pango_layout_set_width(layout,int(width*1024)); pa.pango_layout_set_ellipsize(layout,3)
     raw=str(value or '').encode('utf-8','replace'); pa.pango_layout_set_text(layout,raw,len(raw))
+    if measure:
+        used=I()
+        pa.pango_layout_get_pixel_size(layout,C.byref(used),None)
     color(cr,*c); ca.cairo_move_to(cr,x,y); pc.pango_cairo_show_layout(cr,layout); go.g_object_unref(layout)
+    if measure:return used.value
 
 def polygon(cr,points,c):
     ca.cairo_new_path(cr); ca.cairo_move_to(cr,*points[0])
@@ -475,9 +480,7 @@ class Notch:
                 # During steady playback only the bars need fresh pixels.
                 p,_,width,_ = self.geometry
                 left = int((gtk.gtk_widget_get_allocated_width(self.w)-width)/2)
-                if p == 0 and self.transition.strip.value:
-                    gtk.gtk_widget_queue_draw_area(self.w,left+int(width)-140,8,125,36)
-                elif p == 0:
+                if p == 0:
                     gtk.gtk_widget_queue_draw_area(self.w,left+int(width)-50,7,28,16)
                 elif p == 1:
                     gtk.gtk_widget_queue_draw_area(self.w,left+dash.MEDIA_X-2,92,dash.MEDIA_W+4,19)
@@ -555,8 +558,12 @@ class Notch:
             badge=self.settings['compact_timer'] and self.focus.badge
             text(cr,51,7,self.compact_label(),12,w-103,self.accent if badge else (1,1,1),True,1 if badge or self.settings['compact_clock'] else 0)
         elif mode=='strip':
-            text(cr,76,8,title,14,364,bold=True)
-            text(cr,76,28,artist,12,364,(.69,.70,.75))
+            # One compact row. Reserve room for the artist until the sides close in.
+            extra=max(0,w-260)
+            available=w-103
+            used=text(cr,51,7,title,12,available-int(extra*.48),bold=True,measure=True)
+            if extra>24 and self.track.get('artist'):
+                text(cr,51+used,7,'   ·   '+artist,12,available-used,(.69,.70,.75,smooth(24,136,extra)))
         elif mode=='banner':
             if self.notice:
                 text(cr,51,4,self.notice.title,11,245,bold=True)
@@ -758,16 +765,12 @@ class Notch:
             shape(cr,bw,bh); ca.cairo_clip(cr); color(cr,.008,.008,.010); ca.cairo_paint(cr)
             strip=self.transition.strip.value
             panel=1-smooth(.08,.55,p)
-            compact_alpha=panel*(1-smooth(.20,.69,strip))
+            strip_mix=smooth(.02,.35,strip)
+            compact_alpha=panel*(1-strip_mix)
             expanded_alpha=smooth(.32,.90,p)
-            strip_alpha=panel*smooth(.58,.96,strip)
-            if strip_alpha>.005:
-                # Clip long names before the moving spectrum reaches the text.
-                ca.cairo_save(cr)
-                ca.cairo_rectangle(cr,0,0,bw-150,54)
-                ca.cairo_clip(cr)
-                self.paint_layer(cr,'strip',600,54,scale,self.layer_state('strip'),0,6*p,strip_alpha)
-                ca.cairo_restore(cr)
+            if panel*strip_mix>.005:
+                self.paint_layer(cr,'strip',round(bw),NotchMotion.COMPACT_H,scale,
+                                 self.layer_state('strip'),0,0,panel*strip_mix)
             self.paint_layer(cr,'compact',260,30,scale,self.layer_state('compact'),0,0,compact_alpha*(1-b))
             self.paint_layer(cr,'banner',352,30,scale,self.layer_state('banner'),0,0,compact_alpha*b)
             # Reveal the new panel without moving its click targets or redrawing the cached layer.
@@ -784,12 +787,12 @@ class Notch:
             if music_tab or panel>.005:
                 if not music_tab:ca.cairo_push_group(cr)
                 u=p if music_tab else 0.
-                self.cover(cr,mix(22+5*strip,dash.ART[0],u),mix(5+3*strip,dash.ART[1],u),mix(20+18*strip,dash.ART[2],u))
-                sw=mix(24+80*strip,dash.MEDIA_W,u)
-                sx=mix(bw-48-84*strip,dash.MEDIA_X,u)
-                sy=mix(9+7*strip,94,u)
-                sh=mix(12+10*strip,15,u)
-                blend=smooth(.30,.77,max(strip,u))
+                self.cover(cr,mix(22,dash.ART[0],u),mix(5,dash.ART[1],u),mix(20,dash.ART[2],u))
+                sw=mix(24,dash.MEDIA_W,u)
+                sx=mix(bw-48,dash.MEDIA_X,u)
+                sy=mix(9,94,u)
+                sh=mix(12,15,u)
+                blend=smooth(.30,.77,u)
                 if blend<1: self.spectrum(cr,sx,sy,sw,sh,8,1-blend)
                 if blend>0: self.spectrum(cr,sx,sy,sw,sh,16,blend)
                 if not music_tab:
