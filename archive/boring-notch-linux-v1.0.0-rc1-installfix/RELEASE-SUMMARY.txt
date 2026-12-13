@@ -1,0 +1,28 @@
+Boring Notch Linux v1.0.0 RC1 - Daily Driver Release Candidate
+Release date: 2026-12-11
+Base upgrade: exact v0.9.5 source tree
+
+VALIDATION RESULTS
+- 109 unit tests: PASS
+- 14 audio bridge checks: PASS
+- 10 GTK/Xvfb runtime checks: PASS
+- GTK virtual render: 160 frames / 2.703 s = 59.2 FPS
+- systemd-analyze verify: PASS
+- run.sh --check --windowed: PREFLIGHT_OK
+- fresh code install / version / uninstall smoke test: PASS
+- release manifest source hashes: PASS
+
+SCOPE
+- Transactional per-user installer and exact v0.9.5 backup/rollback.
+- User-only systemd integration, read-only doctor diagnostics and safe uninstaller.
+- User settings, calendar and Shelf data preserved by default.
+- Legacy KDE Plasmoid service restored on uninstall if it existed before migration.
+
+NOT YET VERIFIED ON THE TARGET LAPTOP
+- Native KDE/KWin Wayland layer-shell runtime.
+- Live Spotify and MPRIS behavior after login.
+- Live Bluetooth output selection and PipeWire monitor recovery.
+- Real Dolphin drag-and-drop under Wayland.
+- Long-duration login/logout and restart stability.
+
+This is RC1, not a final stable certification. Do not remove the old KDE Plasmoid until the installed standalone app passes `bash manage.sh doctor` and is observed working after a fresh login.

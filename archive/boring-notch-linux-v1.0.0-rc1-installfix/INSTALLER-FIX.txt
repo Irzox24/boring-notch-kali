@@ -1,0 +1,8 @@
+RC1 installer revision 1: fix for installations upgraded with the official v0.9.5 updater.
+The old installer required 22 hashes; the updater only copies 15 runtime files.
+All 15 runtime hashes are still required. Missing or stale distribution helpers
+are accepted, and replaced or retired files are backed up with their actual hashes.
+Rollback restores the actual pre-install files; uninstall preserves noncanonical backups.
+23 installer/wrapper tests passed, including 7 added migration regression tests.
+Actual v0.9 -> v0.9.5 updater -> RC1 code installation and rollback passed.
+Live systemd services and native Wayland runtime were not tested by this hotfix.
