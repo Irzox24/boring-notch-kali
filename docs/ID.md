@@ -2,6 +2,20 @@
 
 RC3 memakai Python, GTK 3 dan GTK Layer Shell pada **KDE Plasma 6 Wayland**. Belum diuji pada sesi XFCE atau X11 sebagai desktop utama.
 
+## Tampilan saat musik diputar
+
+**Dashboard terbuka** · Arahkan kursor ke notch untuk melihat sampul album, kontrol musik, spektrum audio, baterai, dan kalender.
+
+![Dashboard saat memutar VOID oleh hbrp](dashboard.png)
+
+**Bar musik** · Saat kursor menjauh, dashboard merapat hingga setinggi notch kecil. Judul dan artis tetap sejajar selama 1,2 detik.
+
+![Bar musik selebar dashboard dengan judul dan artis dalam satu baris](playback-strip.png)
+
+**Notch ringkas** · Kedua sisi merapat tanpa mengubah ukuran sampul dan spektrum.
+
+![Notch ringkas dengan sampul, judul lagu, dan spektrum audio](compact.png)
+
 ## Instalasi pertama
 
 1. Buka Konsole sebagai pengguna biasa. Periksa sesi dan lakukan simulasi dependensi.
@@ -27,10 +41,6 @@ Gunakan **install.sh di folder utama**. Skrip di dalam rc3 untuk perpindahan ver
 ## Pemakaian
 
 Arahkan kursor ke notch untuk membuka dashboard. Klik untuk menyematkannya. Klik kanan menutup antarmuka. Buka lagi dari menu aplikasi atau jalankan `bash rc3/manage.sh start`. Atur autostart di **Settings → General**. **Motion** mengatur animasi, sedangkan **Style** mengatur warna, visualizer dan tampilan ringkas.
-
-Saat musik diputar, notch merapat ke tinggi 30 piksel. Judul dan artis tampil sejajar selama 1,2 detik sebelum kedua sisi merapat. Berikut contoh dari tes GTK dengan data simulasi.
-
-![Bar musik RC3](music-strip.png)
 
 Timer fokus berjalan selama aplikasi terbuka. File Shelf menyimpan referensi ke berkas asli. Kalender lokal membaca `~/.config/boring-notch/calendar.ics` pada konfigurasi standar.
 

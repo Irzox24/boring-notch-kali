@@ -2,14 +2,35 @@
 
 **v1.0.0 RC3** · KDE Plasma 6 · Wayland · Python / GTK 3
 
-A small panel at the top of the screen. Hover to open media controls, a weekly calendar, audio output controls, a file shelf, notifications and a focus timer. Click to pin it. While music plays, the dashboard closes in two stages. A **600 × 30** strip shows the title, artist and live spectrum for 1.2 seconds, then folds to **260 × 30**.
+Hover over the notch to open the dashboard. Click to pin it. When you move the pointer away during playback, the dashboard folds into a music strip and then returns to its compact size.
 
-[Instalasi dalam Bahasa Indonesia](docs/ID.md) · [Source history](HISTORY.md) · [Download ZIP](https://github.com/Irzox24/boring-notch-kali/archive/refs/heads/main.zip)
+[Download RC3](https://github.com/Irzox24/boring-notch-kali/releases/tag/v1.0.0-rc3) · [Install](#install-on-a-fresh-desktop) · [Bahasa Indonesia](docs/ID.md) · [Version history](HISTORY.md)
+
+## Music playback
+
+**Expanded dashboard** · Control playback and see the live spectrum, album art, battery level and calendar.
+
+![Expanded dashboard playing VOID by hbrp with a live audio spectrum and weekly calendar](docs/dashboard.png)
+
+**Music strip** · The title and artist stay visible for 1.2 seconds at full width.
+
+![Full-width music strip showing VOID and hbrp on one line](docs/playback-strip.png)
+
+**Compact notch** · Both sides slide inward while the artwork and spectrum stay the same size.
+
+![Compact notch with album art, song title and audio spectrum](docs/compact.png)
+
+<details>
+<summary>More screenshots · Focus timer and motion settings</summary>
 
 ![Focus timer with a five-minute session](docs/focus.png)
 ![Motion settings including speed and hover delay](docs/motion.png)
 
-*GTK test windows with sample data. RC3 is a release candidate tested on Kali Rolling with Plasma 6.6.3, KWin 6.6.4, Python 3.14 and PipeWire Pulse compatibility.*
+*These two GTK test windows use sample data.*
+
+</details>
+
+RC3 was tested on Kali Rolling with Plasma 6.6.3, KWin 6.6.4, Python 3.14 and PipeWire Pulse compatibility.
 
 ## Install on a fresh desktop
 
