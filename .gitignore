@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.log
+build/
+.venv/
+.env
+.env.*
+.bn-*
+.v*-backup*
+*.plasmoid
+*.zip
+settings.json
+shelf.json
+calendar.ics
+service-install.json
