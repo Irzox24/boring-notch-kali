@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Standalone GTK3 layer surface. Stable C ABI via ctypes; no build/typelibs needed."""
+import argparse, ctypes as C, ctypes.util, os, signal, sys, time
+from datetime import datetime
+from media import Client, stamp, number
+from motion import SpectrumMotion
+P, I, D, S = C.c_void_p, C.c_int, C.c_double, C.c_char_p
+
+def lib(name): return C.CDLL(name)
+def bind(l,n,r,*a):
+    f=getattr(l,n); f.restype=r; f.argtypes=a; return f
+
+def load(windowed):
+    global gtk,gdk,ca,go,gl,px,pa,pc,ls
+    gtk=lib('libgtk-3.so.0'); gdk=lib('libgdk-3.so.0'); ca=lib('libcairo.so.2')
+    go=lib('libgobject-2.0.so.0'); gl=lib('libglib-2.0.so.0'); px=lib('libgdk_pixbuf-2.0.so.0')
+    pa=lib('libpango-1.0.so.0'); pc=lib('libpangocairo-1.0.so.0')
+    ls=None if windowed else lib('libgtk-layer-shell.so.0')
+    specs=[(gtk,'gtk_init_check',I,P,P),(gtk,'gtk_window_new',P,I),(gtk,'gtk_window_set_title',None,P,S),
+    (gtk,'gtk_window_set_decorated',None,P,I),(gtk,'gtk_window_set_resizable',None,P,I),
+    (gtk,'gtk_window_set_accept_focus',None,P,I),(gtk,'gtk_window_set_focus_on_map',None,P,I),
+    (gtk,'gtk_window_set_default_size',None,P,I,I),(gtk,'gtk_window_resize',None,P,I,I),
+    (gtk,'gtk_widget_set_size_request',None,P,I,I),(gtk,'gtk_widget_set_app_paintable',None,P,I),
+    (gtk,'gtk_widget_get_screen',P,P),(gtk,'gtk_widget_set_visual',None,P,P),
+    (gtk,'gtk_widget_get_allocated_width',I,P),(gtk,'gtk_widget_get_allocated_height',I,P),
+    (gtk,'gtk_widget_add_events',None,P,I),(gtk,'gtk_widget_show_all',None,P),(gtk,'gtk_widget_queue_draw',None,P),
+    (gtk,'gtk_widget_get_scale_factor',I,P),
+    (gtk,'gtk_widget_add_tick_callback',C.c_uint,P,P,P,P),
+    (gtk,'gtk_widget_destroy',None,P),(gtk,'gtk_main',None),(gtk,'gtk_main_quit',None),
+    (gdk,'gdk_screen_get_rgba_visual',P,P),(gdk,'gdk_event_get_coords',I,P,C.POINTER(D),C.POINTER(D)),
+    (gdk,'gdk_event_get_button',I,P,C.POINTER(C.c_uint)),(gdk,'gdk_cairo_set_source_pixbuf',None,P,P,D,D),
+    (go,'g_signal_connect_data',C.c_ulong,P,S,P,P,P,I),(go,'g_object_ref',P,P),(go,'g_object_unref',None,P),
+    (gl,'g_timeout_add',C.c_uint,C.c_uint,P,P),
+    (ca,'cairo_image_surface_create',P,I,I,I),(ca,'cairo_surface_status',I,P),
+    (ca,'cairo_surface_set_device_scale',None,P,D,D),(ca,'cairo_surface_destroy',None,P),
+    (ca,'cairo_create',P,P),(ca,'cairo_destroy',None,P),
+    (ca,'cairo_set_source_surface',None,P,P,D,D),(ca,'cairo_status',I,P),
+    (px,'gdk_pixbuf_loader_new',P),(px,'gdk_pixbuf_loader_write',I,P,P,C.c_size_t,P),
+    (px,'gdk_pixbuf_loader_close',I,P,P),(px,'gdk_pixbuf_loader_get_pixbuf',P,P),
+    (px,'gdk_pixbuf_get_width',I,P),(px,'gdk_pixbuf_get_height',I,P),
+    (pc,'pango_cairo_create_layout',P,P),(pc,'pango_cairo_show_layout',None,P,P),
+    (pa,'pango_layout_set_text',None,P,S,I),(pa,'pango_layout_set_width',None,P,I),
+    (pa,'pango_layout_set_single_paragraph_mode',None,P,I),(pa,'pango_layout_set_ellipsize',None,P,I),
+    (pa,'pango_layout_set_font_description',None,P,P),(pa,'pango_font_description_from_string',P,S),
+    (pa,'pango_font_description_set_absolute_size',None,P,D),(pa,'pango_font_description_free',None,P)]
+    for n,r,args in [('save',None,()),('restore',None,()),('set_operator',None,(I,)),('paint',None,()),
+        ('set_source_rgba',None,(D,D,D,D)),('move_to',None,(D,D)),('line_to',None,(D,D)),
+        ('curve_to',None,(D,D,D,D,D,D)),('close_path',None,()),('fill',None,()),('rectangle',None,(D,D,D,D)),
+        ('clip',None,()),('translate',None,(D,D)),('scale',None,(D,D)),('new_path',None,())]:
+        specs.append((ca,'cairo_'+n,r,P,*args))
+    if ls:
+        specs.extend([(ls,'gtk_layer_is_supported',I),(ls,'gtk_layer_init_for_window',None,P),
+        (ls,'gtk_layer_set_layer',None,P,I),(ls,'gtk_layer_set_anchor',None,P,I,I),
+        (ls,'gtk_layer_set_exclusive_zone',None,P,I),(ls,'gtk_layer_set_margin',None,P,I,I)])
+        if hasattr(ls,'gtk_layer_set_keyboard_mode'): specs.append((ls,'gtk_layer_set_keyboard_mode',None,P,I))
+    for spec in specs: bind(*spec)
+
+
+def trace(*s): print('[BN-STANDALONE]',*s,flush=True)
+
+def color(cr,r,g,b,a=1): ca.cairo_set_source_rgba(cr,r,g,b,a)
+def rect(cr,x,y,w,h,c):
+    if w<=0 or h<=0: return
+    color(cr,*c); ca.cairo_rectangle(cr,x,y,w,h); ca.cairo_fill(cr)
+def rounded(cr,x,y,w,h,r):
+    r=min(r,w/2,h/2); k=.55228475; ca.cairo_new_path(cr)
+    ca.cairo_move_to(cr,x+r,y); ca.cairo_line_to(cr,x+w-r,y)
+    ca.cairo_curve_to(cr,x+w-r+k*r,y,x+w,y+r-k*r,x+w,y+r)
+    ca.cairo_line_to(cr,x+w,y+h-r); ca.cairo_curve_to(cr,x+w,y+h-r+k*r,x+w-r+k*r,y+h,x+w-r,y+h)
+    ca.cairo_line_to(cr,x+r,y+h); ca.cairo_curve_to(cr,x+r-k*r,y+h,x,y+h-r+k*r,x,y+h-r)
+    ca.cairo_line_to(cr,x,y+r); ca.cairo_curve_to(cr,x,y+r-k*r,x+r-k*r,y,x+r,y); ca.cairo_close_path(cr)
+def fill_round(cr,x,y,w,h,r,c): rounded(cr,x,y,w,h,r); color(cr,*c); ca.cairo_fill(cr)
+def shape(cr,w,h):
+    wing=min(14,w/10); r=min(20,h*.43)
+    ca.cairo_new_path(cr); ca.cairo_move_to(cr,0,0); ca.cairo_line_to(cr,w,0)
+    ca.cairo_curve_to(cr,w-wing*.7,0,w-wing,4,w-wing,12)
+    ca.cairo_line_to(cr,w-wing,h-r); ca.cairo_curve_to(cr,w-wing,h-2,w-wing-r*.45,h,w-wing-r,h)
+    ca.cairo_line_to(cr,wing+r,h); ca.cairo_curve_to(cr,wing+r*.45,h,wing,h-2,wing,h-r)
+    ca.cairo_line_to(cr,wing,12); ca.cairo_curve_to(cr,wing,4,wing*.7,0,0,0); ca.cairo_close_path(cr)
+def text(cr,x,y,value,size,width,c=(1,1,1),bold=False):
+    if width<=0: return
+    layout=pc.pango_cairo_create_layout(cr)
+    font=pa.pango_font_description_from_string(b'Sans Bold' if bold else b'Sans')
+    pa.pango_font_description_set_absolute_size(font,size*1024)
+    pa.pango_layout_set_font_description(layout,font); pa.pango_font_description_free(font)
+    pa.pango_layout_set_single_paragraph_mode(layout,1); pa.pango_layout_set_width(layout,int(width*1024)); pa.pango_layout_set_ellipsize(layout,3)
+    raw=str(value or '').encode('utf-8','replace'); pa.pango_layout_set_text(layout,raw,len(raw))
+    color(cr,*c); ca.cairo_move_to(cr,x,y); pc.pango_cairo_show_layout(cr,layout); go.g_object_unref(layout)
+
+class Notch:
+    def __init__(self,args):
+        self.args=args; self.client=Client(); self.callbacks=[]; self.expanded=False; self.pinned=False; self.inside=False
+        self.suppress=False; self.entered=0; self.left=0; self.closed=False; self.failed=False; self.pix=None; self.art_key=None
+        self.track={}; self.bands=[0]*16; self.audio='offline'; self.online=False
+        self.motion=SpectrumMotion(); self.last_frame=time.monotonic()
+        self.static_surface=None; self.static_key=None; self.last_painted_bands=[-1.0]*16; self.last_painted_state=None
+        self.w=gtk.gtk_window_new(0)
+        if not self.w: raise RuntimeError('GTK window failed')
+        gtk.gtk_window_set_title(self.w,b'Boring Notch Linux - Standalone')
+        gtk.gtk_window_set_decorated(self.w,int(args.windowed)); gtk.gtk_window_set_resizable(self.w,1)
+        gtk.gtk_window_set_accept_focus(self.w,int(args.windowed)); gtk.gtk_window_set_focus_on_map(self.w,0)
+        gtk.gtk_widget_set_app_paintable(self.w,1)
+        screen=gtk.gtk_widget_get_screen(self.w); visual=gdk.gdk_screen_get_rgba_visual(screen)
+        if visual: gtk.gtk_widget_set_visual(self.w,visual)
+        if not args.windowed:
+            if not ls.gtk_layer_is_supported(): raise RuntimeError('Layer Shell not supported by active display')
+            ls.gtk_layer_init_for_window(self.w)
+            ls.gtk_layer_set_layer(self.w,3 if args.edge else 2)
+            ls.gtk_layer_set_anchor(self.w,2,1)  # TOP, horizontally centered
+            ls.gtk_layer_set_exclusive_zone(self.w,-1 if args.edge else 0)
+            ls.gtk_layer_set_margin(self.w,2,args.margin)
+            if hasattr(ls,'gtk_layer_set_keyboard_mode'): ls.gtk_layer_set_keyboard_mode(self.w,0)
+        self.connect('draw',C.CFUNCTYPE(I,P,P,P),self.draw)
+        self.connect('enter-notify-event',C.CFUNCTYPE(I,P,P,P),self.enter)
+        self.connect('leave-notify-event',C.CFUNCTYPE(I,P,P,P),self.leave)
+        self.connect('button-press-event',C.CFUNCTYPE(I,P,P,P),self.click)
+        self.connect('destroy',C.CFUNCTYPE(None,P,P),self.destroy)
+        gtk.gtk_widget_add_events(self.w,(1<<8)|(1<<12)|(1<<13))
+        self.size(); gtk.gtk_window_set_default_size(self.w,260,36)
+        gtk.gtk_widget_show_all(self.w); self.size()
+        self.client.start()
+        self.start=time.monotonic(); self.last_frame=self.start
+        self.timer=C.CFUNCTYPE(I,P,P,P)(self.tick); self.callbacks.append(self.timer)
+        gtk.gtk_widget_add_tick_callback(self.w,C.cast(self.timer,P),None,None)
+        trace('READY','WINDOWED' if args.windowed else 'WAYLAND_LAYER', 'edge' if args.edge else 'avoid-panel')
+    def connect(self,name,typ,func):
+        cb=typ(func); self.callbacks.append(cb)
+        go.g_signal_connect_data(self.w,name.encode(),C.cast(cb,P),None,None,0)
+    def size(self):
+        w,h=(440,196) if self.expanded else (260,36)
+        gtk.gtk_widget_set_size_request(self.w,w,h); gtk.gtk_window_resize(self.w,1,1)
+    def change(self,expanded):
+        if self.expanded==expanded: return
+        self.expanded=expanded; self.size(); gtk.gtk_widget_queue_draw(self.w)
+        trace('EXPANDED' if expanded else 'COLLAPSED','pinned='+str(self.pinned))
+    def enter(self,*_):
+        self.inside=True; self.entered=time.monotonic(); trace('ENTER'); return 0
+    def leave(self,*_):
+        self.inside=False; self.left=time.monotonic(); self.suppress=False; trace('LEAVE'); return 0
+    def click(self,widget,event,_):
+        b=C.c_uint(); x=D(); y=D(); gdk.gdk_event_get_button(event,C.byref(b)); gdk.gdk_event_get_coords(event,C.byref(x),C.byref(y))
+        if b.value==3: gtk.gtk_widget_destroy(self.w); return 1
+        if b.value!=1: return 0
+        w=gtk.gtk_widget_get_allocated_width(self.w)
+        if self.expanded and y.value>=148 and y.value<=190 and abs(x.value-w/2)<100:
+            offset=x.value-w/2; self.client.send(self.track,'Previous' if offset < -31 else 'Next' if offset>31 else 'PlayPause'); return 1
+        if self.expanded and x.value>w-55 and y.value<32:
+            self.pinned=False; self.suppress=True; self.change(False); return 1
+        if self.pinned:
+            self.pinned=False; self.suppress=True; self.change(False)
+        else:
+            self.pinned=True; self.change(True)
+        trace('PIN',self.pinned); return 1
+    def decode(self,key,data):
+        if key==self.art_key: return
+        self.art_key=key
+        if self.pix: go.g_object_unref(self.pix); self.pix=None
+        if not data: return
+        loader=px.gdk_pixbuf_loader_new()
+        if not loader: return
+        buf=C.create_string_buffer(data)
+        ok=px.gdk_pixbuf_loader_write(loader,C.cast(buf,P),len(data),None)
+        closed=px.gdk_pixbuf_loader_close(loader,None)
+        if ok and closed:
+            pix=px.gdk_pixbuf_loader_get_pixbuf(loader)
+            if pix:
+                self.pix=go.g_object_ref(pix); trace("ARTWORK_READY",px.gdk_pixbuf_get_width(pix),px.gdk_pixbuf_get_height(pix))
+        go.g_object_unref(loader)
+    def tick(self,*_):
+        if self.closed: return 0
+        try:
+            now=time.monotonic()
+            if self.args.smoke and now-self.start>self.args.smoke: gtk.gtk_widget_destroy(self.w); return 0
+            if not self.args.no_hover:
+                if self.inside and not self.expanded and not self.suppress and now-self.entered>=.22: self.change(True)
+                if not self.inside and self.expanded and not self.pinned and now-self.left>=.5: self.change(False)
+            old_online,old_audio=self.online,self.audio
+            (self.track,self.bands,self.audio,self.online),(url,data)=self.client.read()
+            if old_online!=self.online: trace("BRIDGE_ONLINE",self.online)
+            if old_audio!=self.audio: trace("AUDIO_STATE",self.audio)
+            wanted=self.track.get('art') or ''
+            self.decode((wanted,url if url==wanted else None),data if url==wanted else b'')
+            dt=now-self.last_frame; self.last_frame=now
+            live=self.audio=='live' and self.track.get('status')=='Playing'
+            self.motion.advance(self.bands if live else [0.0]*16,dt)
+            if (self.paint_state()!=self.last_painted_state or
+                    max(abs(a-b) for a,b in zip(self.motion.values,self.last_painted_bands))>=.002):
+                gtk.gtk_widget_queue_draw(self.w)
+            return 1
+        except Exception as exc:
+            self.failed=True; trace('TICK_ERROR',repr(exc)); gtk.gtk_widget_destroy(self.w); return 0
+    def cover(self,cr,x,y,size):
+        fill_round(cr,x,y,size,size,min(10,size/4),(.14,.15,.17))
+        if not self.pix:
+            text(cr,x+size*.31,y+size*.17,'\u266b',size*.53,size*.7,(.7,.73,.76)); return
+        pw=px.gdk_pixbuf_get_width(self.pix); ph=px.gdk_pixbuf_get_height(self.pix)
+        if pw<=0 or ph<=0: return
+        scale=max(size/pw,size/ph)
+        ca.cairo_save(cr); rounded(cr,x,y,size,size,min(10,size/4)); ca.cairo_clip(cr)
+        ca.cairo_translate(cr,x+(size-pw*scale)/2,y+(size-ph*scale)/2); ca.cairo_scale(cr,scale,scale)
+        gdk.gdk_cairo_set_source_pixbuf(cr,self.pix,0,0); ca.cairo_paint(cr); ca.cairo_restore(cr)
+    def spectrum(self,cr,x,y,w,h,n):
+        for j in range(n):
+            lo=j*16//n; hi=(j+1)*16//n
+            v=max(self.motion.values[lo:hi]); bh=max(2,h*v); step=w/n
+            fill_round(cr,x+j*step,y+(h-bh)/2,max(2,step-3),bh,2,(.47,.86,.65) if self.audio=='live' and self.track.get('status')=='Playing' else (.32,.35,.36))
+    def paint_state(self):
+        return (self.expanded,self.track.get('title'),self.track.get('artist'),self.track.get('status'),
+                self.track.get('position'),self.track.get('length'),self.audio,self.online,self.art_key,
+                None if self.track else datetime.now().strftime('%H:%M'))
+    def render_static(self,cr,w,h):
+        # The expensive artwork, text and controls are cached until their state changes.
+        ca.cairo_set_operator(cr,0); ca.cairo_paint(cr); ca.cairo_set_operator(cr,2)
+        shape(cr,w,h); color(cr,.025,.025,.032); ca.cairo_fill(cr)
+        title=self.track.get('title') or 'Boring Notch'; artist=self.track.get('artist') or ('Ready' if self.online else 'Audio bridge offline')
+        if not self.expanded or h<100:
+            self.cover(cr,22,5,26); text(cr,56,10,title if self.track else datetime.now().strftime('%H:%M'),12,max(1,w-140),bold=True)
+        else:
+            text(cr,24,8,'NOW PLAYING',10,150,(.63,.65,.69),True)
+            state='LIVE FFT' if self.audio=='live' and self.track.get('status')=='Playing' else ('STANDBY' if self.online else 'OFFLINE')
+            text(cr,w-135,8,state,10,85,(.47,.86,.65) if state=='LIVE FFT' else (.66,.67,.70),True)
+            text(cr,w-36,5,'\u00d7',19,22,(.8,.8,.8))
+            self.cover(cr,27,35,84); text(cr,125,36,title,17,w-155,bold=True); text(cr,125,61,artist,12,w-155,(.66,.68,.72))
+            p=number(self.track.get('position')); length=number(self.track.get('length'))
+            frac=max(0,min(1,p/length)) if p is not None and length and length>0 else 0
+            fill_round(cr,27,129,w-54,4,2,(.23,.24,.26)); fill_round(cr,27,129,max(.1,(w-54)*frac),4,2,(.91,.91,.92))
+            text(cr,27,136,stamp(p),10,65,(.65,.67,.7)); text(cr,w-66,136,stamp(length),10,45,(.65,.67,.7))
+            for off,lab in [(-64,'\u23ee'),(0,'\u23f8' if self.track.get('status')=='Playing' else '\u25b6'),(64,'\u23ed')]:
+                fill_round(cr,w/2+off-22,155,44,30,12,(.12,.13,.15)); text(cr,w/2+off-8,159,lab,18,35)
+    def release_cache(self):
+        if self.static_surface:
+            ca.cairo_surface_destroy(self.static_surface); self.static_surface=None
+        self.static_key=None
+    def draw(self,widget,cr,_):
+        try:
+            w=gtk.gtk_widget_get_allocated_width(widget); h=gtk.gtk_widget_get_allocated_height(widget)
+            scale=max(1,gtk.gtk_widget_get_scale_factor(widget)); state=self.paint_state()
+            key=(w,h,scale,state)
+            if self.static_key!=key:
+                self.release_cache()
+                surface=ca.cairo_image_surface_create(0,w*scale,h*scale)
+                if not surface or ca.cairo_surface_status(surface)!=0:
+                    if surface: ca.cairo_surface_destroy(surface)
+                    raise RuntimeError('Cannot allocate cached Cairo surface')
+                self.static_surface=surface
+                ca.cairo_surface_set_device_scale(surface,scale,scale)
+                cache_cr=ca.cairo_create(surface)
+                try:
+                    self.render_static(cache_cr,w,h)
+                    if ca.cairo_status(cache_cr)!=0: raise RuntimeError('Cairo cache rendering failed')
+                finally:
+                    ca.cairo_destroy(cache_cr)
+                self.static_key=key
+            ca.cairo_save(cr); ca.cairo_set_operator(cr,1)
+            ca.cairo_set_source_surface(cr,self.static_surface,0,0); ca.cairo_paint(cr)
+            ca.cairo_set_operator(cr,2)
+            if not self.expanded or h<100: self.spectrum(cr,w-78,8,53,20,8)
+            else: self.spectrum(cr,125,87,w-158,26,16)
+            ca.cairo_restore(cr)
+            self.last_painted_bands=self.motion.values[:]; self.last_painted_state=state
+            return 1
+        except Exception as exc:
+            self.failed=True; trace('DRAW_ERROR',repr(exc)); return 0
+    def destroy(self,*_):
+        if self.closed: return
+        self.closed=True; self.client.close(); self.release_cache()
+        if self.pix: go.g_object_unref(self.pix); self.pix=None
+        trace('DESTROY'); gtk.gtk_main_quit()
+
+
+def main():
+    p=argparse.ArgumentParser(); p.add_argument('--windowed',action='store_true',help='ordinary test window, no layer surface'); p.add_argument('--edge',action='store_true',help='allow covering existing panel'); p.add_argument('--margin',type=int,default=0); p.add_argument('--no-hover',action='store_true'); p.add_argument('--smoke',type=float,default=0); p.add_argument('--check',action='store_true')
+    args=p.parse_args()
+    if args.margin<0 or args.smoke<0: p.error('negative margin or smoke timeout')
+    if not args.windowed: os.environ['GDK_BACKEND']='wayland'
+    try:
+        load(args.windowed)
+        if not gtk.gtk_init_check(None,None): raise RuntimeError('GTK could not connect to display')
+        if not args.windowed and not ls.gtk_layer_is_supported(): raise RuntimeError('Layer Shell not supported on this display')
+        if args.check: trace('PREFLIGHT_OK'); return 0
+        app=Notch(args)
+        # Signals are handled from the GTK main-loop timer to keep teardown on GUI thread.
+        stopping=[False]
+        def handle(*_): stopping[0]=True
+        for s in (signal.SIGINT,signal.SIGTERM): signal.signal(s,handle)
+        def check_stop(_):
+            if app.closed: return 0
+            if stopping[0]: gtk.gtk_widget_destroy(app.w); return 0
+            return 1
+        cb=C.CFUNCTYPE(I,P)(check_stop); app.callbacks.append(cb); gl.g_timeout_add(100,C.cast(cb,P),None)
+        gtk.gtk_main(); app.client.close(); code=int(app.failed); trace('PROCESS_EXIT',code); return code
+    except (OSError,RuntimeError,AttributeError) as exc:
+        trace('START_ERROR',str(exc)); return 1
+if __name__=='__main__': sys.exit(main())

@@ -1,0 +1,181 @@
+"""Client for the previously installed Boring Notch local bridge, no new capture."""
+import json, math, os, queue, subprocess, threading, time
+from urllib.request import build_opener, ProxyHandler, Request, urlopen
+from urllib.parse import urlsplit, unquote
+
+URL = 'http://127.0.0.1:18742/state?audio='
+LIMIT = 2 * 1024 * 1024
+PREFIX = 'org.mpris.MediaPlayer2.'
+PATH = '/org/mpris/MediaPlayer2'
+IFACE = PREFIX + 'Player'
+# The actual MPRIS interface is org.mpris.MediaPlayer2.Player.
+ACTIONS = {'Previous','PlayPause','Next'}
+
+
+def number(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+def normalize(data):
+    if data.get('version') != '0.2.0':
+        raise ValueError('Unsupported bridge version')
+    bands = data.get('bands', [])
+    if not isinstance(bands, list) or len(bands) != 16:
+        bands = [0] * 16
+    bands = [max(0, min(1, number(v) or 0)) for v in bands]
+    media = data.get('media', [])
+    if not isinstance(media, list):
+        media = []
+    media = [m for m in media if isinstance(m, dict) and isinstance(m.get('title'), str) and m['title']]
+    return {'online': True, 'bands': bands, 'audio': str(data.get('audioState', 'waiting')), 'media': media}
+
+
+def choose(media, previous=None):
+    if not media: return {}
+    playing = [m for m in media if m.get('status') == 'Playing']
+    candidates = playing or media
+    if previous:
+        for m in candidates:
+            if (m.get('title'), m.get('artist')) == (previous.get('title'), previous.get('artist')):
+                return m
+    return candidates[0]
+
+
+def stamp(value):
+    v = number(value)
+    if v is None: return '--:--'
+    s = max(0, int(v / 1000000))
+    return f'{s//60}:{s%60:02}'
+
+
+def run(*args):
+    try:
+        return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL, timeout=2).strip()
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def unwrap(v):
+    return v.get('data') if isinstance(v, dict) and 'data' in v else v
+
+
+def getprop(service, prop):
+    try:
+        return unwrap(json.loads(run('busctl','--user','--json=short','get-property',service,PATH,IFACE,prop)))
+    except (ValueError, TypeError):
+        return None
+
+
+def metadata(v):
+    if isinstance(v, list):
+        v = {k:x for item in v if isinstance(item,dict) for k,x in item.items()}
+    return {k:unwrap(x) for k,x in v.items()} if isinstance(v,dict) else {}
+
+
+def artist_string(a):
+    return ', '.join(map(str,a)) if isinstance(a,list) else str(a or '')
+
+
+def match_player(track):
+    listing = run('busctl','--user','--no-pager','--no-legend','--full','list')
+    matches = []
+    for line in listing.splitlines():
+        fields = line.split()
+        if not fields or not fields[0].startswith(PREFIX): continue
+        service = fields[0]
+        m = metadata(getprop(service,'Metadata'))
+        if m.get('xesam:title') == track.get('title') and artist_string(m.get('xesam:artist')) == str(track.get('artist') or ''):
+            matches.append((service,getprop(service,'PlaybackStatus')))
+    if len(matches) == 1: return matches[0][0]
+    selected = [name for name,status in matches if status == track.get('status')]
+    return selected[0] if len(selected) == 1 else None
+
+
+def control(track, action):
+    if action not in ACTIONS or not track.get('title'): return False
+    service = match_player(track)
+    if not service: return False
+    try:
+        subprocess.run(['busctl','--user','call',service,PATH,IFACE,action],check=True,timeout=3,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        return True
+    except (OSError,subprocess.SubprocessError): return False
+
+
+def fetch_art(url):
+    if not isinstance(url,str) or not url: return b''
+    parts = urlsplit(url)
+    try:
+        if parts.scheme == 'file' and parts.netloc in ('','localhost'):
+            path = unquote(parts.path)
+            if not os.path.isfile(path): return b''
+            with open(path,'rb') as f: data = f.read(LIMIT+1)
+        elif parts.scheme == 'https':
+            with urlopen(Request(url,headers={'User-Agent':'BoringNotchLinux/0.5'}),timeout=3) as f:
+                if urlsplit(f.geturl()).scheme != 'https': return b''
+                data = f.read(LIMIT+1)
+        else: return b''
+        return data if len(data) <= LIMIT else b''
+    except (OSError,ValueError): return b''
+
+
+class Client:
+    def __init__(self):
+        self.stop = threading.Event()
+        self.lock = threading.Lock()
+        self.snapshot = ({}, [0]*16, 'offline', False)
+        self.art = ('',b'')
+        self.wanted_art = ''
+        self.actions = queue.Queue(maxsize=3)
+        self.opener = build_opener(ProxyHandler({}))
+        self.threads = [threading.Thread(target=f,daemon=True) for f in (self.poll,self.artwork,self.commands)]
+
+    def start(self):
+        for t in self.threads: t.start()
+
+    def close(self): self.stop.set()
+
+    def read(self):
+        with self.lock: return self.snapshot, self.art
+
+    def send(self,track,action):
+        try: self.actions.put_nowait((dict(track),action))
+        except queue.Full: pass
+
+    def poll(self):
+        track = {}
+        while not self.stop.is_set():
+            try:
+                audio = track.get('status') == 'Playing'
+                req = Request(URL+str(int(audio)),headers={'X-Boring-Notch':'0.2'})
+                with self.opener.open(req,timeout=.7) as f: data = normalize(json.loads(f.read(65536)))
+                track = choose(data['media'],track)
+                bands = data['bands'] if track.get('status') == 'Playing' and data['audio']=='live' else [0]*16
+                with self.lock:
+                    self.snapshot = (track,bands,data['audio'],True)
+                    self.wanted_art = track.get('art') or ''
+                delay = .033 if track.get('status') == 'Playing' else .6
+            except (OSError,ValueError,TypeError,AttributeError):
+                track = {}
+                with self.lock:
+                    self.snapshot = ({},[0]*16,'offline',False)
+                    self.wanted_art = ''
+                delay = .9
+            self.stop.wait(delay)
+
+    def artwork(self):
+        previous = None
+        while not self.stop.is_set():
+            with self.lock: url = self.wanted_art
+            if url != previous:
+                data = fetch_art(url)
+                with self.lock:
+                    if url == self.wanted_art: self.art = (url,data)
+                previous = url
+            self.stop.wait(.15)
+
+    def commands(self):
+        while not self.stop.is_set():
+            try: track,action = self.actions.get(timeout=.2)
+            except queue.Empty: continue
+            ok = control(track,action)
+            print('[BN-STANDALONE] CONTROL',action,'OK' if ok else 'NOT_SENT',flush=True)
