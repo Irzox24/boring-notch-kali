@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "io.boringnotch.kde.devtest",
+    "Name": "Boring Notch KDE - DEV TEST (do not add to panel)",
+    "Description": "Isolated test of dialog Connections placement",
+    "Icon": "multimedia-player",
+    "Category": "Multimedia",
+    "Version": "0.4.1"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

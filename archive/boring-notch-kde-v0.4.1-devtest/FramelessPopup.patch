@@ -1,0 +1,39 @@
+--- v0.4/FramelessPopup.qml
++++ v0.4.1/FramelessPopup.qml
+@@ -51,6 +51,14 @@
+             id: contentHover
+             blocking: false
+         }
++        Connections {
++            target: contentLoader.item
++            function onCollapseFinished() {
++                if (popup.closing) popup.visible = false
++            }
++            function onDismissRequested() { popup.dismissRequested() }
++            function onPinRequested() { popup.pinToggleRequested() }
++        }
+         onLoaded: {
+             item.customMode = true
+             item.pinned = popup.pinned
+@@ -66,7 +74,7 @@
+         if (visible) {
+             closing = false
+             manualClosing = false
+-            if (contentLoader.item) {
++            if (contentLoader.item && anchorItem) {
+                 contentLoader.item.collapsedWidth = anchorItem.width
+                 contentLoader.item.animateOpen(true)
+             }
+@@ -79,12 +87,4 @@
+     }
+     signal dismissRequested()
+     signal pinToggleRequested()
+-    Connections {
+-        target: contentLoader.item
+-        function onCollapseFinished() {
+-            if (popup.closing) popup.visible = false
+-        }
+-        function onDismissRequested() { popup.dismissRequested() }
+-        function onPinRequested() { popup.pinToggleRequested() }
+-    }
+ }
