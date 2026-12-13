@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "io.boringnotch.kde.paneltest",
+    "Name": "Boring Notch KDE - PANEL TEST",
+    "Description": "Separate panel candidate of the validated 0.4.1 code; diagnostic only",
+    "Icon": "multimedia-player",
+    "Category": "Multimedia",
+    "Version": "0.4.1"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
