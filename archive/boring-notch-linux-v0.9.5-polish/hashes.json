@@ -1,0 +1,67 @@
+{
+  "bases": {
+    "v0.7": {
+      "notch.py": "48fdbcf018290dbb685495d8261d65e4c526ad189b35517ea97f4803c9e4ffbc",
+      "media.py": "e7011dda078655c1026848738685a5abecb3bab92505cc2a663943ea76ee4e1a",
+      "system_state.py": "a034d13545473fa5b95a8ea2e9bc673fb04748b2186809464acee158d4e536d7",
+      "motion.py": "5d65928bd0322f4198fedb8ffb2382caa2d4e720301678010471240d8ef965f8",
+      "dashboard.py": "65379b22e5f985ea076bcf3ff06b45956ef13bb5dd1f905c0aa2ed0f2ca5ec52",
+      "agenda.py": "eee26f201914e3e09b08bffb4570e22eda31c9b16543cdc2c0fe2336e3e4c9cf",
+      "run.sh": "c68d68de89fd88c56df9ae400824fcf5498c7e93e83baed5916cbf511a8c4684"
+    },
+    "v0.7.1": {
+      "notch.py": "79f2af76a8203143c153c4294761e4160f2b1ea1ba86f563114472b5ec320a83",
+      "media.py": "89935ce6b28fa2f781e5832e18d613ee75ae4c8274903e9ddd1a584746f1b0cd",
+      "system_state.py": "2e56817513c6fe4a6b8bf3203242fb8b828291b4ee9668852eb391f7adafbcaa",
+      "motion.py": "5d65928bd0322f4198fedb8ffb2382caa2d4e720301678010471240d8ef965f8",
+      "dashboard.py": "65379b22e5f985ea076bcf3ff06b45956ef13bb5dd1f905c0aa2ed0f2ca5ec52",
+      "agenda.py": "eee26f201914e3e09b08bffb4570e22eda31c9b16543cdc2c0fe2336e3e4c9cf",
+      "run.sh": "c68d68de89fd88c56df9ae400824fcf5498c7e93e83baed5916cbf511a8c4684"
+    },
+    "v0.8": {
+      "notch.py": "a443a2a7cdf34c03aea3b846fd56f63918c1bf9a490f8a78d96ff1c90d1452ff",
+      "media.py": "89935ce6b28fa2f781e5832e18d613ee75ae4c8274903e9ddd1a584746f1b0cd",
+      "system_state.py": "2e56817513c6fe4a6b8bf3203242fb8b828291b4ee9668852eb391f7adafbcaa",
+      "motion.py": "5d65928bd0322f4198fedb8ffb2382caa2d4e720301678010471240d8ef965f8",
+      "dashboard.py": "e2049b2b3ab5b28af4e834582dd484aa10a7e8e468c732f37fa7c1e5838af8db",
+      "agenda.py": "eee26f201914e3e09b08bffb4570e22eda31c9b16543cdc2c0fe2336e3e4c9cf",
+      "run.sh": "c68d68de89fd88c56df9ae400824fcf5498c7e93e83baed5916cbf511a8c4684",
+      "shelf.py": "1d34206a2852edd0f39846432f4e6f19e8ab590dc1975a8879cb5384734c7516",
+      "notices.py": "455f1db5825e67088de77964fa1ebc668692cf0a07a9b8f19981932b343a6293",
+      "dnd.py": "21fd0fd020f103923d885348b9fed6705a82f0ca656405fc137ee6c5b0d68467"
+    },
+    "v0.9": {
+      "notch.py": "af03b9de32e3353781376994a946c9d3201a88422b4e7c80629f5ad4390df347",
+      "media.py": "89935ce6b28fa2f781e5832e18d613ee75ae4c8274903e9ddd1a584746f1b0cd",
+      "system_state.py": "2e56817513c6fe4a6b8bf3203242fb8b828291b4ee9668852eb391f7adafbcaa",
+      "motion.py": "c8c7803be63f78b7c8445bc87732eeacf88e203dcab0f69cd93b09fe532fc493",
+      "dashboard.py": "8efe2db8e62af1726ec9a798d8b068014149fee243514285d716a2d79be8c4ee",
+      "agenda.py": "eee26f201914e3e09b08bffb4570e22eda31c9b16543cdc2c0fe2336e3e4c9cf",
+      "run.sh": "c68d68de89fd88c56df9ae400824fcf5498c7e93e83baed5916cbf511a8c4684",
+      "shelf.py": "1d34206a2852edd0f39846432f4e6f19e8ab590dc1975a8879cb5384734c7516",
+      "notices.py": "455f1db5825e67088de77964fa1ebc668692cf0a07a9b8f19981932b343a6293",
+      "dnd.py": "21fd0fd020f103923d885348b9fed6705a82f0ca656405fc137ee6c5b0d68467",
+      "settings.py": "aec216736dfc171f94d43f3c72e7dc852bb45b22b0d4092d4ef2ab9ebd204389",
+      "audio_bridge.py": "2f729476bfdd7b28ffbc4a8f2f1818e8e52ecceac91bde36ed024969fc798e88",
+      "manage.sh": "5f5ee979ea624bb9a22ebd289e69157b4906e6c4bc8ba837e5b23f45c801857b",
+      "service_manager.py": "951d6cf1c636905284ada832d777faeeb8331feb74306702f726db5c718d299a"
+    }
+  },
+  "new": {
+    "notch.py": "b2981d1f133bcab518e4c7ae523b5fe410dcd1664b5a40880a23890c36af90d5",
+    "media.py": "89935ce6b28fa2f781e5832e18d613ee75ae4c8274903e9ddd1a584746f1b0cd",
+    "system_state.py": "2e56817513c6fe4a6b8bf3203242fb8b828291b4ee9668852eb391f7adafbcaa",
+    "motion.py": "ef2d78172a5f99a13f207a51617ab839658528fbf5cf48fa7b95b572caa6ee22",
+    "dashboard.py": "8efe2db8e62af1726ec9a798d8b068014149fee243514285d716a2d79be8c4ee",
+    "agenda.py": "eee26f201914e3e09b08bffb4570e22eda31c9b16543cdc2c0fe2336e3e4c9cf",
+    "run.sh": "c68d68de89fd88c56df9ae400824fcf5498c7e93e83baed5916cbf511a8c4684",
+    "shelf.py": "1d34206a2852edd0f39846432f4e6f19e8ab590dc1975a8879cb5384734c7516",
+    "notices.py": "455f1db5825e67088de77964fa1ebc668692cf0a07a9b8f19981932b343a6293",
+    "dnd.py": "21fd0fd020f103923d885348b9fed6705a82f0ca656405fc137ee6c5b0d68467",
+    "settings.py": "aec216736dfc171f94d43f3c72e7dc852bb45b22b0d4092d4ef2ab9ebd204389",
+    "audio_bridge.py": "2f729476bfdd7b28ffbc4a8f2f1818e8e52ecceac91bde36ed024969fc798e88",
+    "manage.sh": "5f5ee979ea624bb9a22ebd289e69157b4906e6c4bc8ba837e5b23f45c801857b",
+    "service_manager.py": "951d6cf1c636905284ada832d777faeeb8331feb74306702f726db5c718d299a",
+    "palette.py": "7c4ef24f59939db58a2b1e1f9dbe099016a02fe9ad715d282ad142eb1ef50c84"
+  }
+}
