@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# From a fresh clone, register the RC3 tree with the current user's systemd instance.
+# From a fresh clone, register the v1.0.0 tree with the current user's systemd instance.
 set -euo pipefail
-cd -- "$(dirname -- "$0")/rc3"
+cd -- "$(dirname -- "$0")/app"
 export PYTHONDONTWRITEBYTECODE=1
 case "${1:-}" in
   ""|--dry-run) ;;
@@ -11,7 +11,7 @@ if (( EUID == 0 )) || [[ ${XDG_SESSION_TYPE:-} != wayland || -z ${WAYLAND_DISPLA
   echo "Use a regular user terminal inside your Plasma Wayland session." >&2
   exit 1
 fi
-for tool in pactl parec systemctl busctl; do
+for tool in curl pactl parec systemctl busctl; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 /usr/bin/python3 - <<'PY'
@@ -19,11 +19,11 @@ import hashlib, json, sys
 from pathlib import Path
 if sys.version_info < (3, 10):
     raise SystemExit("Python 3.10+ required")
-for name, expected in json.loads(Path("rc3-manifest.json").read_text())["files"].items():
+for name, expected in json.loads(Path("manifest.json").read_text())["files"].items():
     f = Path(name)
     if f.name != name or f.is_symlink() or not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != expected:
-        raise SystemExit(f"RC3 file mismatch: {name}")
-print("RC3 files verified")
+        raise SystemExit(f"v1.0.0 file mismatch: {name}")
+print("v1.0.0 files verified")
 PY
 bash run.sh --check
 pactl info >/dev/null

@@ -2,7 +2,7 @@
 
 These are source snapshots reconstructed from the original release archives and development files. Commit dates reflect the import. They do not represent the original development dates.
 
-Use the [root installation guide](README.md) for RC3. The archive contains old installation scripts, partial updaters and development experiments. Some depend on previous versions. Do not run them against a working installation. Logs, local settings, installation backups, compiled packages, and historical preview images are excluded.
+Use the [root installation guide](README.md) for v1.0.0. The archive contains old installation scripts, partial updaters and development experiments. Some depend on previous versions. Do not run them against a working installation. Logs, local settings, installation backups, compiled packages, and historical preview images are excluded.
 
 | Milestone | Source | Import commit |
 | --- | --- | --- |
@@ -29,3 +29,4 @@ Use the [root installation guide](README.md) for RC3. The archive contains old i
 | RC3 · timer and preferences | [Browse](https://github.com/Irzox24/boring-notch-kali/tree/3c757fdc43d33002d89f1b08808d819eb59f0ab0/rc3) | [3c757fdc](https://github.com/Irzox24/boring-notch-kali/commit/3c757fdc43d33002d89f1b08808d819eb59f0ab0) |
 | RC3 · two-stage collapse | [Browse](https://github.com/Irzox24/boring-notch-kali/tree/203c96c25626350d30bb34af37f2a421b53f11e6/rc3) | [203c96c2](https://github.com/Irzox24/boring-notch-kali/commit/203c96c25626350d30bb34af37f2a421b53f11e6) |
 | RC3 · compact-height music strip | [Browse](rc3) | [00bb8121](https://github.com/Irzox24/boring-notch-kali/commit/00bb8121694a3b2563abfb9d3eee31be3240cd2a) |
+| v1.0.0 · stable release based on RC18 | [Browse](app/) | [Release](https://github.com/Irzox24/boring-notch-kali/releases/tag/v1.0.0) |
